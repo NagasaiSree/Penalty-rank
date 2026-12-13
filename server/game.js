@@ -1,8 +1,8 @@
 import { recordMatch, getLeaderboard } from "./db.js";
 
 const ROUNDS_PER_PLAYER = 5;
-const TURN_MS = 10000;
-const PAUSE_MS = 2500;
+const TURN_MS = Number(process.env.TURN_MS) || 10000;
+const PAUSE_MS = Number(process.env.PAUSE_MS) || 2500;
 const DIRS = ["left", "center", "right"];
 const matches = new Map();
 
