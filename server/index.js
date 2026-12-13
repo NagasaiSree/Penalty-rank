@@ -9,7 +9,9 @@ const app = express();
 app.get("/", (req, res) => res.send("Penalty Rank server is running"));
 app.get("/leaderboard", (req, res) => res.json(getLeaderboard()));
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "http://localhost:5173" } });
+const io = new Server(server, {
+  cors: { origin: process.env.CLIENT_URL || "http://localhost:5173" },
+});
 
 let matchCounter = 1;
 
@@ -44,4 +46,5 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(3001, () => console.log("Server on http://localhost:3001"));
+const PORT = process.env.PORT || 3001;
+server.listen(PORT, () => console.log(`Server on port ${PORT}`));
