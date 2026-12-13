@@ -24,7 +24,7 @@ export function findPairs() {
     if (used.has(a.socketId)) continue;
     let best = null;
     for (const b of sorted) {
-      if (b === a || used.has(b.socketId)) continue;
+      if (b === a || b.username === a.username || used.has(b.socketId)) continue;
       const diff = Math.abs(a.rating - b.rating);
       const gap = Math.max(allowedGap(a, now), allowedGap(b, now));
       if (diff <= gap && (!best || diff < Math.abs(a.rating - best.rating))) best = b;

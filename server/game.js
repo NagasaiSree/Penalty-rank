@@ -1,3 +1,5 @@
+import { recordMatch, getLeaderboard } from "./db.js";
+
 const ROUNDS_PER_PLAYER = 5;
 const TURN_MS = 10000;
 const PAUSE_MS = 2500;
@@ -78,14 +80,28 @@ export function submitChoice(matchId, socketId, dir, io) {
 
 function endMatch(match, io, winnerIdx) {
   clearTimeout(match.timer);
-  matches.delete(match.id);
+  if (!matches.delete(match.id)) return; // already ended
+  const winner = match.players[winnerIdx];
+  const loser = match.players[1 - winnerIdx];
+
+  const r = recordMatch({
+    winner: winner.username,
+    loser: loser.username,
+    winnerScore: match.score[winnerIdx],
+    loserScore: match.score[1 - winnerIdx],
+  });
+
   match.players.forEach((p, i) => {
+    const won = i === winnerIdx;
     io.to(p.socketId).emit("match_end", {
-      result: i === winnerIdx ? "win" : "lose",
+      result: won ? "win" : "lose",
       score: { you: match.score[i], opponent: match.score[1 - i] },
+      ratingChange: won ? r.delta : -r.delta,
+      newRating: won ? r.newWinnerRating : r.newLoserRating,
     });
   });
-  // Day 3: update Elo + save match history here
+
+  io.emit("leaderboard_update", getLeaderboard());
 }
 
 export function handleDisconnect(socketId, io) {

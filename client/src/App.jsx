@@ -3,6 +3,30 @@ import { socket } from "./socket";
 
 const DIRS = ["left", "center", "right"];
 
+function Leaderboard({ rows }) {
+  return (
+    <div style={{ marginTop: 30 }}>
+      <h3>Leaderboard</h3>
+      {rows.length === 0 ? (
+        <p style={{ color: "#888" }}>No games played yet.</p>
+      ) : (
+        <table cellPadding={6}>
+          <thead>
+            <tr><th>#</th><th>Player</th><th>Rating</th><th>W</th><th>L</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.username}>
+                <td>{i + 1}</td><td>{r.username}</td><td>{r.rating}</td><td>{r.wins}</td><td>{r.losses}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState("idle"); // idle | waiting | playing | finished
@@ -11,8 +35,13 @@ export default function App() {
   const [chosen, setChosen] = useState(null);
   const [lastResult, setLastResult] = useState(null);
   const [end, setEnd] = useState(null);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [history, setHistory] = useState([]);
 
   useEffect(() => {
+    socket.connect();
+    socket.emit("get_leaderboard", setLeaderboard);
+
     socket.on("queue_waiting", () => setStatus("waiting"));
     socket.on("match_found", (data) => {
       setMatch(data);
@@ -34,12 +63,22 @@ export default function App() {
       setEnd(data);
       setStatus("finished");
     });
+    socket.on("leaderboard_update", setLeaderboard);
+
     return () => {
-      ["queue_waiting", "match_found", "round_start", "round_result", "match_end"].forEach((e) =>
-        socket.off(e)
+      ["queue_waiting", "match_found", "round_start", "round_result", "match_end", "leaderboard_update"].forEach(
+        (e) => socket.off(e)
       );
     };
   }, []);
+
+  // Load match history when a match finishes
+  useEffect(() => {
+    if (status === "finished") {
+      // small delay so the database write is done
+      setTimeout(() => socket.emit("get_history", username.trim().slice(0, 20), setHistory), 300);
+    }
+  }, [status]);
 
   const join = () => {
     if (!username.trim()) return;
@@ -58,16 +97,18 @@ export default function App() {
     socket.emit("choose_direction", { matchId: match.matchId, dir });
   };
 
+  const me = username.trim().slice(0, 20);
   const prompt = round?.role === "shooter" ? "Pick where to SHOOT" : "Pick where to DIVE";
 
   return (
-    <div style={{ padding: 40, fontFamily: "sans-serif", maxWidth: 480 }}>
+    <div style={{ padding: 40, fontFamily: "sans-serif", maxWidth: 520 }}>
       <h1>Penalty Rank</h1>
 
       {status === "idle" && (
         <>
           <input placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
           <button onClick={join}>Join queue</button>
+          <Leaderboard rows={leaderboard} />
         </>
       )}
 
@@ -116,7 +157,28 @@ export default function App() {
           <p>
             Final score: {end.score.you} - {end.score.opponent}
           </p>
+          <p>
+            Rating: <b>{end.newRating}</b> ({end.ratingChange > 0 ? "+" : ""}
+            {end.ratingChange})
+          </p>
           <button onClick={join}>Play again</button>
+          <button onClick={() => setStatus("idle")} style={{ marginLeft: 8 }}>Home</button>
+
+          <h3 style={{ marginTop: 30 }}>Your recent matches</h3>
+          <ul>
+            {history.map((m) => {
+              const won = m.winner === me;
+              return (
+                <li key={m.id}>
+                  {won ? "W" : "L"} vs {won ? m.loser : m.winner} · {m.winner_score}-{m.loser_score} ·{" "}
+                  {won ? "+" : "-"}
+                  {m.rating_change}
+                </li>
+              );
+            })}
+          </ul>
+
+          <Leaderboard rows={leaderboard} />
         </>
       )}
     </div>

@@ -3,14 +3,14 @@ import http from "http";
 import { Server } from "socket.io";
 import { addToQueue, removeFromQueue, findPairs } from "./matchmaking.js";
 import { createMatch, submitChoice, handleDisconnect } from "./game.js";
+import { getRating, getLeaderboard, getHistory } from "./db.js";
 
 const app = express();
 app.get("/", (req, res) => res.send("Penalty Rank server is running"));
+app.get("/leaderboard", (req, res) => res.json(getLeaderboard()));
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: "http://localhost:5173" } });
 
-const ratings = new Map(); // temporary, replaced by the database on Day 3
-const getRating = (username) => ratings.get(username) ?? 1000;
 let matchCounter = 1;
 
 // Matchmaking tick: every second
@@ -22,6 +22,9 @@ setInterval(() => {
 
 io.on("connection", (socket) => {
   console.log("connected:", socket.id);
+
+  socket.on("get_leaderboard", (cb) => cb?.(getLeaderboard()));
+  socket.on("get_history", (username, cb) => cb?.(getHistory(String(username))));
 
   socket.on("join_queue", ({ username }) => {
     const name = String(username || "").trim().slice(0, 20);
